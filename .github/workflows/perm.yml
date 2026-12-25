@@ -1,0 +1,38 @@
+name: perm
+on: workflow_dispatch
+jobs:
+  ro:
+    runs-on: ubuntu-latest
+    permissions: {contents: read, issues: write, pull-requests: write}
+    env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
+    steps:
+      - shell: bash {0}
+        run: |
+          A(){ echo "RES ro $1 :: $("${@:2}" 2>&1 | tr '\n' ' ' | head -c 420)"; }
+          M=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
+          P=$(gh api repos/$R/pulls/1 --jq .node_id); D=$(gh api repos/$R/pulls/2 --jq .node_id); I=I_kwDOWhGCPc8AAAABsRqlWg
+          A git-refs gh api repos/$R/git/refs -f ref=refs/heads/direct-ro -f sha=$M --jq .ref
+          A issue-comment gh api repos/$R/issues/5/comments -f body=ro --jq .id
+          A createLinkedBranch gh api graphql -f query='mutation{createLinkedBranch(input:{issueId:"'$I'",oid:"'$M'",name:"linked-ro"}){linkedBranch{ref{name}}}}'
+          A update-branch gh api -X PUT repos/$R/pulls/1/update-branch --jq .message
+          A revertPullRequest gh api graphql -f query='mutation{revertPullRequest(input:{pullRequestId:"'$D'"}){revertPullRequest{number headRefName}}}'
+          sleep 8
+          A branches gh api repos/$R/branches --jq '[.[]|.name+"="+.commit.sha[0:7]]|join(",")'
+  rw:
+    needs: ro
+    runs-on: ubuntu-latest
+    permissions: {contents: write, issues: write, pull-requests: write}
+    env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
+    steps:
+      - shell: bash {0}
+        run: |
+          A(){ echo "RES rw $1 :: $("${@:2}" 2>&1 | tr '\n' ' ' | head -c 420)"; }
+          M=$(gh api repos/$R/git/ref/heads/main --jq .object.sha)
+          P=$(gh api repos/$R/pulls/3 --jq .node_id); D=$(gh api repos/$R/pulls/4 --jq .node_id); I=I_kwDOWhGCPc8AAAABsRqlWg
+          A git-refs gh api repos/$R/git/refs -f ref=refs/heads/direct-rw -f sha=$M --jq .ref
+          A issue-comment gh api repos/$R/issues/5/comments -f body=rw --jq .id
+          A createLinkedBranch gh api graphql -f query='mutation{createLinkedBranch(input:{issueId:"'$I'",oid:"'$M'",name:"linked-rw"}){linkedBranch{ref{name}}}}'
+          A update-branch gh api -X PUT repos/$R/pulls/3/update-branch --jq .message
+          A revertPullRequest gh api graphql -f query='mutation{revertPullRequest(input:{pullRequestId:"'$D'"}){revertPullRequest{number headRefName}}}'
+          sleep 8
+          A branches gh api repos/$R/branches --jq '[.[]|.name+"="+.commit.sha[0:7]]|join(",")'
